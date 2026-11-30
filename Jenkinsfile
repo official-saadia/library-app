@@ -1,6 +1,18 @@
 pipeline {
     agent none
-    options { skipDefaultCheckout() }
+    options {
+        skipDefaultCheckout()
+        timeout(time: 15, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
+    parameters {
+        booleanParam(name: 'SKIP_TESTS', defaultValue: false, description: 'Skip the Test stage')
+        booleanParam(name: 'DEPLOY_TO_CLIENT', defaultValue: true, description: 'Deploy and smoke test on the client')
+        string(name: 'APP_PORT', defaultValue: '8080', description: 'Port the app listens on')
+    }
+    environment {
+        APP_PORT = "${params.APP_PORT}"
+    }
 
     triggers { githubPush() }
     stages {
@@ -15,14 +27,8 @@ pipeline {
                     steps { sh 'mvn -B clean package -DskipTests' }
                 }
                 stage('Test') {
+                    when { expression { !params.SKIP_TESTS } }
                     steps { sh 'mvn -B test' }
-                }
-                stage('Use credential') {
-                    steps {
-                        withCredentials([string(credentialsId: 'deploy-token', variable: 'DEPLOY_TOKEN')]) {
-                            sh 'echo "Token is $DEPLOY_TOKEN"'
-                        }
-                    }
                 }
                 stage('Stash') {
                     steps {
@@ -31,7 +37,7 @@ pipeline {
                 }
             }
             post {
-                always { junit 'target/surefire-reports/*.xml' }
+                always { junit testResults: 'target/surefire-reports/*.xml', allowEmptyResults: true }
                 success { archiveArtifacts artifacts: 'target/*.jar', fingerprint: true }
                 failure {
                     mail to: 'skhdev88@gmail.com',
@@ -41,19 +47,21 @@ pipeline {
             }
         }
         stage('Deploy to client') {
+            when { expression { params.DEPLOY_TO_CLIENT } }
             agent { label 'client' }
             steps {
                 unstash 'app'
                 sh '''
                     pkill -f 'java -jar target' || true
-                    JENKINS_NODE_COOKIE=dontKillMe nohup setsid java -jar target/*.jar > app.log 2>&1 &
+                    JENKINS_NODE_COOKIE=dontKillMe nohup setsid java -jar target/*.jar --server.port=$APP_PORT > app.log 2>&1 &
                 '''
             }
         }
         stage('Smoke test') {
+            when { expression { params.DEPLOY_TO_CLIENT } }
             agent { label 'client' }
             steps {
-                sh 'bash smoke-test.sh http://localhost:8080'
+                sh 'bash smoke-test.sh http://localhost:$APP_PORT'
             }
         }
     }
