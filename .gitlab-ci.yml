@@ -1,9 +1,30 @@
-image: maven:3.9-eclipse-temurin-17
-
 stages:
   - test
+  - build
 
-test-job:
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+
+default:
+  image: maven:3.9-eclipse-temurin-17
+  cache:
+    key:
+      files:
+        - pom.xml
+    paths:
+      - .m2/repository
+
+test:
   stage: test
   script:
     - mvn -B test
+
+build:
+  stage: build
+  needs: [test]
+  script:
+    - mvn -B -DskipTests package
+  artifacts:
+    paths:
+      - target/*.jar
+    expire_in: 1 week
