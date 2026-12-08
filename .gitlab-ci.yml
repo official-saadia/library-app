@@ -24,7 +24,7 @@ test:
 dependency-scan:
   stage: test
   script:
-    - mvn -B org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=9
+    - mvn -B org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=9 -DnvdApiKey=$NVD_API_KEY
   allow_failure: true
   timeout: 30m
   artifacts:
