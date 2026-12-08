@@ -2,11 +2,62 @@ stages:
   - test
   - build
   - package
-  - deploy          # NEW
+  - deploy                # NEW
 
-# ... your variables, default, test, build, package-image stay unchanged ...
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
 
-# NEW: everything below is added at the end of the file
+default:
+  image: maven:3.9-eclipse-temurin-17
+  cache:
+    key:
+      files:
+        - pom.xml
+    paths:
+      - .m2/repository
+
+test:
+  stage: test
+  script:
+    - mvn -B test
+
+build:
+  stage: build
+  needs: [test]
+  script:
+    - mvn -B -DskipTests package
+  artifacts:
+    paths:
+      - target/*.jar
+    expire_in: 1 week
+
+package-image:
+  stage: package
+  needs: [build]
+  image: docker:27
+  services:
+    - docker:27-dind
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+  cache: []
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+  script:
+    - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
+    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+
+check-variable:
+  stage: package
+  image: alpine:3.20
+  cache: []
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - echo "Token is $DEPLOY_TOKEN"
+
+# NEW: staging deploys automatically on master
 deploy-staging:
   stage: deploy
   needs: [package-image]
@@ -18,6 +69,7 @@ deploy-staging:
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
+# NEW: production waits for a manual click
 deploy-production:
   stage: deploy
   needs: [deploy-staging]
