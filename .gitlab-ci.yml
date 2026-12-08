@@ -2,7 +2,7 @@ stages:
   - test
   - build
   - package
-  - deploy                # NEW
+  - deploy
 
 variables:
   MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
@@ -57,7 +57,7 @@ check-variable:
   script:
     - echo "Token is $DEPLOY_TOKEN"
 
-# NEW: staging deploys automatically on master
+# staging deploys automatically on master
 deploy-staging:
   stage: deploy
   needs: [package-image]
@@ -69,7 +69,7 @@ deploy-staging:
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
-# NEW: production waits for a manual click
+# production waits for a manual click
 deploy-production:
   stage: deploy
   needs: [deploy-staging]
@@ -81,10 +81,10 @@ deploy-production:
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: manual
-# NEW: temporary environment per merge request
+
+# temporary environment per merge request
 deploy-review:
   stage: deploy
-  needs: [build]
   cache: []
   script:
     - echo "Deploying review app for $CI_COMMIT_REF_NAME"
@@ -94,7 +94,7 @@ deploy-review:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
-# NEW: tears the review app down
+# tears the review app down
 stop-review:
   stage: deploy
   cache: []
