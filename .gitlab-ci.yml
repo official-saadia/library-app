@@ -2,6 +2,7 @@ stages:
   - test
   - build
   - package
+  - deploy                # NEW
 
 variables:
   MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
@@ -46,6 +47,7 @@ package-image:
   script:
     - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
     - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+
 check-variable:
   stage: package
   image: alpine:3.20
@@ -54,3 +56,28 @@ check-variable:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
     - echo "Token is $DEPLOY_TOKEN"
+
+# NEW: staging deploys automatically on master
+deploy-staging:
+  stage: deploy
+  needs: [package-image]
+  cache: []
+  script:
+    - echo "Deploying $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA to staging"
+  environment:
+    name: staging
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# NEW: production waits for a manual click
+deploy-production:
+  stage: deploy
+  needs: [deploy-staging]
+  cache: []
+  script:
+    - echo "Deploying $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA to production"
+  environment:
+    name: production
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
