@@ -81,6 +81,7 @@ deploy-staging:
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
+# production waits for a manual click
 deploy-production:
   stage: deploy
   needs: [deploy-staging]
@@ -91,28 +92,29 @@ deploy-production:
     name: production
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-  # when: manual
+      when: manual
 
-# review app jobs disabled while testing the scan
-# deploy-review:
-#   stage: deploy
-#   cache: []
-#   script:
-#     - echo "Deploying review app for $CI_COMMIT_REF_NAME"
-#   environment:
-#     name: review/$CI_COMMIT_REF_SLUG
-#     on_stop: stop-review
-#   rules:
-#     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+# temporary environment per merge request
+deploy-review:
+  stage: deploy
+  cache: []
+  script:
+    - echo "Deploying review app for $CI_COMMIT_REF_NAME"
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+    on_stop: stop-review
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
-# stop-review:
-#   stage: deploy
-#   cache: []
-#   script:
-#     - echo "Stopping review app for $CI_COMMIT_REF_NAME"
-#   environment:
-#     name: review/$CI_COMMIT_REF_SLUG
-#     action: stop
-#   rules:
-#     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-#       when: manual
+# tears the review app down
+stop-review:
+  stage: deploy
+  cache: []
+  script:
+    - echo "Stopping review app for $CI_COMMIT_REF_NAME"
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+    action: stop
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: manual
