@@ -35,6 +35,8 @@ public class LibraryService {
                 "Small changes that build lasting habits.");
         seed("Murder on the Orient Express", "Agatha Christie", "Mystery",
                 "Poirot investigates a murder aboard a snowbound train.");
+        seed("The power of subconscious mind", "Joseph Murphy", "Self Help",
+                "Use the power of positive thinking to change your life.");
     }
 
     private void seed(String name, String author, String genre, String description) {
