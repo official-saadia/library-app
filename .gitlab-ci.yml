@@ -123,4 +123,4 @@ verify-client:
   script:
     - sleep 120
     - chmod +x smoke-test.sh
-    - ./smoke-test.sh http://host.docker.internal:8081
+    - ./smoke-test.sh http://192.168.100.15:8081
