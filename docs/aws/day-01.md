@@ -1,0 +1,4 @@
+- Config: no properties file, Spring Boot defaults
+- Logs: console (stdout), no file logging
+- Data: in-memory ConcurrentSkipListMap, lost on restart
+- Region: ap-southeast-2

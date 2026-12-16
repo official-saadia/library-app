@@ -1,0 +1,126 @@
+stages:
+  - test
+  - build
+  - package
+  - deploy
+  - verify
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+
+default:
+  image: maven:3.9-eclipse-temurin-17
+  cache:
+    key:
+      files:
+        - pom.xml
+    paths:
+      - .m2/repository
+
+test:
+  stage: test
+  script:
+    - mvn -B test
+
+#dependency-scan:
+#  stage: test
+#  script:
+#    - mvn -B org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=9 -DnvdApiKey=$NVD_API_KEY
+#  allow_failure: true
+#  timeout: 30m
+#  artifacts:
+#    when: always
+#    paths:
+#      - target/dependency-check-report.html
+#    expire_in: 1 week
+
+build:
+  stage: build
+  needs: [test]
+  script:
+    - mvn -B -DskipTests package
+  artifacts:
+    paths:
+      - target/*.jar
+    expire_in: 1 week
+
+package-image:
+  stage: package
+  needs: [build]
+  image: docker:27
+  services:
+    - docker:27-dind
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+  cache: []
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+  script:
+    - docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" .
+    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker tag "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA" "$CI_REGISTRY_IMAGE:latest"
+    - docker push "$CI_REGISTRY_IMAGE:latest"
+
+deploy-staging:
+  stage: deploy
+  needs: [package-image]
+  cache: []
+  script:
+    - echo "Deploying $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA to staging"
+  environment:
+    name: staging
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+deploy-production:
+  stage: deploy
+  needs: [deploy-staging]
+  cache: []
+  script:
+    - echo "Deploying $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA to production"
+  environment:
+    name: production
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+
+deploy-review:
+  stage: deploy
+  cache: []
+  script:
+    - echo "Deploying review app for $CI_COMMIT_REF_NAME"
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+    on_stop: stop-review
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+stop-review:
+  stage: deploy
+  cache: []
+  script:
+    - echo "Stopping review app for $CI_COMMIT_REF_NAME"
+  environment:
+    name: review/$CI_COMMIT_REF_SLUG
+    action: stop
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: manual
+
+verify-client:
+  stage: verify
+  needs: [package-image]
+  image: alpine:3.20
+  cache: []
+  tags:
+    - client
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  before_script:
+    - apk add --no-cache curl bash
+  script:
+    - sleep 120
+    - chmod +x smoke-test.sh
+    - ./smoke-test.sh http://192.168.100.15:8081

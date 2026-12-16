@@ -9,8 +9,8 @@ class LibraryServiceTest {
     private final LibraryService service = new LibraryService();
 
     @Test
-    void seedsTenBooks() {
-        assertThat(service.findAll()).hasSize(10);
+    void seedsBooks() {
+        assertThat(service.findAll()).hasSize(11);
     }
 
     @Test
@@ -50,7 +50,7 @@ class LibraryServiceTest {
 
     @Test
     void searchWithBlankQueryReturnsAllBooks() {
-        assertThat(service.search("  ")).hasSize(10);
+        assertThat(service.search("  ")).hasSize(11);
     }
 
     @Test
@@ -58,9 +58,9 @@ class LibraryServiceTest {
         Book created = service.add(new BookRequest("Neuromancer", "William Gibson",
                 "Science Fiction", "A hacker takes one last job."));
 
-        assertThat(created.id()).isEqualTo(11L);
-        assertThat(service.findAll()).hasSize(11);
-        assertThat(service.findById(11L)).isPresent();
+        assertThat(created.id()).isEqualTo(12L);
+        assertThat(service.findAll()).hasSize(12);
+        assertThat(service.findById(12L)).isPresent();
     }
 
     @Test
@@ -82,7 +82,7 @@ class LibraryServiceTest {
     @Test
     void deleteRemovesExistingBook() {
         assertThat(service.delete(1L)).isTrue();
-        assertThat(service.findAll()).hasSize(9);
+        assertThat(service.findAll()).hasSize(10);
         assertThat(service.findById(1L)).isEmpty();
     }
 
